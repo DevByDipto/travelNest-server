@@ -1,77 +1,105 @@
-require('dotenv').config()
-const express = require('express')
-const app = express()
-const cors = require('cors')
-const jwt = require('jsonwebtoken');
-const cookieParser = require('cookie-parser')
-const port =  process.env.PORT || 3000
+require("dotenv").config();
+const express = require("express");
+const app = express();
+const cors = require("cors");
+const jwt = require("jsonwebtoken");
+const cookieParser = require("cookie-parser");
+const port = process.env.PORT || 3000;
 
-app.use(cors())
-app.use(express.json())
-app.use(cookieParser())
+app.use(cors());
+app.use(express.json());
+app.use(cookieParser());
 // acc:travelNest-project
 //pass: QRtQ6sVA7RkPDQHy
 
-// const veryfiJwtToken=()=>{
+const verifyJWT = (req, res, next) => {
+  const authHeaders = req.headers.authorization;
+  if (!authHeaders || !authHeaders.startsWith("Bearer")) {
+    return res.status(401).send({ message: "unauthorized access" });
+  }
+  const token = authHeaders.split(" ")[1];
 
-// }
+  jwt.verify(token, process.env.JWT_SECRET_KEY, (err, decoded) => {
+    if (err) {
+      return res.status(401).send({ message: "unauthorized access" });
+    }
+
+    req.validaitEmail = decoded.email;
+
+    next();
+  });
+};
 
 
-const { MongoClient, ServerApiVersion } = require('mongodb');
+//commit :
+//feat(server): add route to get all packages from DB
+
+const { MongoClient, ServerApiVersion } = require("mongodb");
 const uri = `mongodb+srv://${process.env.MONGO_USER}:${process.env.MONGO_PASS}@cluster0.nc8opzq.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0`;
-
 
 const client = new MongoClient(uri, {
   serverApi: {
     version: ServerApiVersion.v1,
     strict: true,
     deprecationErrors: true,
-  }
+  },
 });
 
 async function run() {
   try {
     await client.connect();
     await client.db("travelNest").command({ ping: 1 });
-    console.log("Pinged your deployment. You successfully connected to MongoDB!")
-    const packagesCollection = client.db('travelNest').collection("packages")
-    const bookingsCollection = client.db('travelNest').collection("bookings")
+    console.log(
+      "Pinged your deployment. You successfully connected to MongoDB!"
+    );
+    const packagesCollection = client.db("travelNest").collection("packages");
+    const bookingsCollection = client.db("travelNest").collection("bookings");
+    
+// Generate JWT token for authenticated user
+    app.post("/jwt", (req, res) => {
+      const { email } = req.body;
+      if (!email) return res.status(401).send({ message: "unauthorized" });
+      const jwtToken = jwt.sign({ email }, process.env.JWT_SECRET_KEY, {
+        expiresIn: "1h",
+      });
+      res.send({ token: jwtToken });
+    });
 
+    // Tour Packages API Routes
 
-app.post('/jwt',(req,res)=>{
-  const {email} = req.body
-if (!email) return res.status(401).send({ message: "unauthorized" });
+   // Get all tour packages (Public route)
+    app.get("/packages", async (req, res) => {
+      const result = await packagesCollection.find().toArray();
+      res.send(result);
+    });    
 
- const jwtToken = jwt.sign({email},process.env.JWT_SECRET_KEY, { expiresIn: '1h' });
+  // Add a new tour package (Only for authenticated guide)
+    app.post("/packages", verifyJWT, async (req, res) => {
+      const packageData = req.body;
+      const email = req.query.email;
+      if (email !== req.validaitEmail)
+        return res.status(403).send({ message: "Forbidden  access" });
+      const result = await packagesCollection.insertOne(packageData);
+      res.send(result);
+    });
 
-  res.send({token: jwtToken})
-})
-
-app.get('/packages',async(req,res)=>{
-const result = await packagesCollection.find().toArray()
-res.send(result)
-
-})
-app.get('/', (req, res) => {
-  res.send('TravelNest server is work!')
-
-})
-// app.get('/packages', (req, res) => {
-//   const authHearder = req.headers.authorization
-//   console.log(authHearder);
-  
-//   res.send({message: 'TravelNest server is work!'})
-
-// })
-
+    app.get('/my-Packages',(req,res)=>{
+      const email = req.query.email
+      
+    })
+    // app.get('/packages', (req, res) => {
+    //   const authHearder = req.headers.authorization
+    //   console.log(authHearder);
+    //   res.send({message: 'TravelNest server is work!'})
+    // })
   } finally {
     // await client.close();
   }
 }
 run().catch(console.dir);
-
-
-
+app.get("/", (req, res) => {
+      res.send("TravelNest server is work!");
+    });
 app.listen(port, () => {
-  console.log(`Example app listening on port ${port}`)
-})
+  console.log(`Example app listening on port ${port}`);
+});
