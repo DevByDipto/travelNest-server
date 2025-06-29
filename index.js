@@ -30,6 +30,12 @@ const verifyJWT = (req, res, next) => {
   });
 };
 
+const checkEmailPermission = (req, res, next) => {
+  const email = req.query.email;
+  if (email !== req.validaitEmail)
+    return res.status(403).send({ message: "Forbidden  access" });
+  next();
+};
 
 //commit :
 //feat(server): add route to get all packages from DB
@@ -54,8 +60,8 @@ async function run() {
     );
     const packagesCollection = client.db("travelNest").collection("packages");
     const bookingsCollection = client.db("travelNest").collection("bookings");
-    
-// Generate JWT token for authenticated user
+
+    // Generate JWT token for authenticated user
     app.post("/jwt", (req, res) => {
       const { email } = req.body;
       if (!email) return res.status(401).send({ message: "unauthorized" });
@@ -67,39 +73,39 @@ async function run() {
 
     // Tour Packages API Routes
 
-   // Get all tour packages (Public route)
+    // Get all tour packages (Public route)
     app.get("/packages", async (req, res) => {
       const result = await packagesCollection.find().toArray();
       res.send(result);
-    });    
+    });
 
-  // Add a new tour package (Only for authenticated guide)
-    app.post("/packages", verifyJWT, async (req, res) => {
+    // Add a new tour package (Only for authenticated guide)
+    app.post("/packages", verifyJWT,checkEmailPermission, async (req, res) => {
       const packageData = req.body;
-      const email = req.query.email;
-      if (email !== req.validaitEmail)
-        return res.status(403).send({ message: "Forbidden  access" });
       const result = await packagesCollection.insertOne(packageData);
       res.send(result);
     });
 
-    app.get('/my-Packages',(req,res)=>{
+    // Get logged-in guide’s tour packages
+    app.get("/my-Packages",verifyJWT,checkEmailPermission,async (req, res) => {
       const email = req.query.email
+      console.log(email);
       
-    })
-    // app.get('/packages', (req, res) => {
-    //   const authHearder = req.headers.authorization
-    //   console.log(authHearder);
-    //   res.send({message: 'TravelNest server is work!'})
-    // })
+     const query= {guide_email: email}
+     const result = await packagesCollection.find(query).toArray()
+     console.log(result);
+     
+     res.send(result)
+    });
+   
   } finally {
     // await client.close();
   }
 }
 run().catch(console.dir);
 app.get("/", (req, res) => {
-      res.send("TravelNest server is work!");
-    });
+  res.send("TravelNest server is work!");
+});
 app.listen(port, () => {
   console.log(`Example app listening on port ${port}`);
 });
