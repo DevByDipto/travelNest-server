@@ -32,6 +32,7 @@ const verifyJWT = (req, res, next) => {
 
 const checkEmailPermission = (req, res, next) => {
   const email = req.query.email;
+  
   if (email !== req.validaitEmail)
     return res.status(403).send({ message: "Forbidden  access" });
   next();
@@ -106,17 +107,14 @@ async function run() {
 
         let query = {};
         query = { guide_email: email };
-        console.log("work-1");
         
         if (id) {
           query = { _id: new ObjectId(id) };
           const result = await packagesCollection.findOne(query)
-                  console.log("work-2");
 
          return res.send(result);
         }
         const result = await packagesCollection.find(query).toArray();
-                console.log("work-3");
 
         res.send(result);
       }
@@ -134,17 +132,26 @@ async function run() {
       }
     );
 
+    // update a tour package added by the logged-in guide
     app.put('/tour-packages/:id',verifyJWT,checkEmailPermission,async(req,res)=>{
     const id = req.params.id
     const filter = {_id: new ObjectId(id)}
     const options = { upsert: true };
     const packageData  = req.body
     const updatePackage = { $set:packageData}
-    const result = await packagesCollection.updateOne(filter, updatePackage, options);
-    console.log(result);
-    
+    const result = await packagesCollection.updateOne(filter, updatePackage, options);    
     res.send(result)
     })
+
+    // Tour Packages API Routes
+
+    //Book a new tour package
+    app.post('/bookings',verifyJWT,checkEmailPermission,async(req,res)=>{
+const bookedTour  = req.body;
+      const result = await bookingsCollection.insertOne(bookedTour);
+      res.send(result);
+    })
+
   } finally {
     // await client.close();
   }
