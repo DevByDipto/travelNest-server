@@ -37,6 +37,13 @@ const checkEmailPermission = (req, res, next) => {
   next();
 };
 
+// let verifyUserAccess=(req,res,next)=>{
+// verifyJWT(req,res,()=>{
+// checkEmailPermission(req,res,next)
+// })
+// }
+
+
 //commit :
 //feat(server): add route to get all packages from DB
 //create secured DELETE /packages/:id endpoint with JWT + email check
@@ -77,11 +84,13 @@ async function run() {
     // Get all tour packages (Public route)
     app.get("/packages", async (req, res) => {
       const result = await packagesCollection.find().toArray();
+      
+      // verifyUserAccess=(req,res, )
       res.send(result);
     });
 
     // Add a new tour package (Only for authenticated guide)
-    app.post("/packages", verifyJWT, checkEmailPermission, async (req, res) => {
+    app.post("/packages",verifyJWT, checkEmailPermission, async (req, res) => {
       const packageData = req.body;
       const result = await packagesCollection.insertOne(packageData);
       res.send(result);
@@ -90,22 +99,52 @@ async function run() {
     // Get logged-in guide’s tour packages
     app.get(
       "/my-Packages",
-      verifyJWT,
-      checkEmailPermission,
+   verifyJWT, checkEmailPermission,
       async (req, res) => {
         const email = req.query.email;
-        const query = { guide_email: email };
+        const  id  = req.query.id
+
+        let query = {};
+        query = { guide_email: email };
+        console.log("work-1");
+        
+        if (id) {
+          query = { _id: new ObjectId(id) };
+          const result = await packagesCollection.findOne(query)
+                  console.log("work-2");
+
+         return res.send(result);
+        }
         const result = await packagesCollection.find(query).toArray();
+                console.log("work-3");
+
         res.send(result);
       }
     );
 
-    app.delete("/packages/:id", verifyJWT,checkEmailPermission, async (req, res) => {
-      const { id } = req.params;
-      const query = { _id: new ObjectId(id) };
-      const result = await packagesCollection.deleteOne(query);
-      res.send(result);
-    });
+    // Delete a tour package added by the logged-in guide
+    app.delete(
+      "/packages/:id",
+     verifyJWT, checkEmailPermission,
+      async (req, res) => {
+        const { id } = req.params;
+        const query = { _id: new ObjectId(id) };
+        const result = await packagesCollection.deleteOne(query);
+        res.send(result);
+      }
+    );
+
+    app.put('/tour-packages/:id',verifyJWT,checkEmailPermission,async(req,res)=>{
+    const id = req.params.id
+    const filter = {_id: new ObjectId(id)}
+    const options = { upsert: true };
+    const packageData  = req.body
+    const updatePackage = { $set:packageData}
+    const result = await packagesCollection.updateOne(filter, updatePackage, options);
+    console.log(result);
+    
+    res.send(result)
+    })
   } finally {
     // await client.close();
   }
