@@ -39,8 +39,9 @@ const checkEmailPermission = (req, res, next) => {
 
 //commit :
 //feat(server): add route to get all packages from DB
+//create secured DELETE /packages/:id endpoint with JWT + email check
 
-const { MongoClient, ServerApiVersion } = require("mongodb");
+const { MongoClient, ServerApiVersion, ObjectId } = require("mongodb");
 const uri = `mongodb+srv://${process.env.MONGO_USER}:${process.env.MONGO_PASS}@cluster0.nc8opzq.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0`;
 
 const client = new MongoClient(uri, {
@@ -80,24 +81,31 @@ async function run() {
     });
 
     // Add a new tour package (Only for authenticated guide)
-    app.post("/packages", verifyJWT,checkEmailPermission, async (req, res) => {
+    app.post("/packages", verifyJWT, checkEmailPermission, async (req, res) => {
       const packageData = req.body;
       const result = await packagesCollection.insertOne(packageData);
       res.send(result);
     });
 
     // Get logged-in guide’s tour packages
-    app.get("/my-Packages",verifyJWT,checkEmailPermission,async (req, res) => {
-      const email = req.query.email
-      console.log(email);
-      
-     const query= {guide_email: email}
-     const result = await packagesCollection.find(query).toArray()
-     console.log(result);
-     
-     res.send(result)
+    app.get(
+      "/my-Packages",
+      verifyJWT,
+      checkEmailPermission,
+      async (req, res) => {
+        const email = req.query.email;
+        const query = { guide_email: email };
+        const result = await packagesCollection.find(query).toArray();
+        res.send(result);
+      }
+    );
+
+    app.delete("/packages/:id", verifyJWT,checkEmailPermission, async (req, res) => {
+      const { id } = req.params;
+      const query = { _id: new ObjectId(id) };
+      const result = await packagesCollection.deleteOne(query);
+      res.send(result);
     });
-   
   } finally {
     // await client.close();
   }
