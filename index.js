@@ -152,6 +152,43 @@ const bookedTour  = req.body;
       res.send(result);
     })
 
+//Get all tour booking packages (Public route)
+app.get('/bookings',verifyJWT,checkEmailPermission,async(req,res)=>{
+const email = req.query.email
+const query = {user_email: email}
+let packages = await packagesCollection.find().toArray()
+  let myBookedTours = await bookingsCollection.find(query).toArray()
+
+ const mergedTours = myBookedTours.map(booking => {
+  const matchedPackage = packages.find(pkg => pkg.tour_name === booking.tour_name);
+
+  return {
+    ...booking,
+   guide_contact_no:matchedPackage.guide_contact_no,
+departure_date:matchedPackage.departure_date,
+departure_location:matchedPackage.departure_location,
+duration:matchedPackage.duration,
+special_note:matchedPackage.special_note
+  };
+});
+res.send(mergedTours);
+  })
+
+//  // update a tour booking status added by the logged-in guide
+app.patch("/booking/:id",verifyJWT,checkEmailPermission,async(req,res)=>{
+ const id = req.params.id
+//  console.log(id);
+ 
+    const filter = {_id: new ObjectId(id)}
+    const packageData  = req.body
+    // console.log(packageData);
+    
+    const updatePackage = {$set:packageData}
+    const result = await bookingsCollection.updateOne(filter, updatePackage);    
+    res.send(result)
+})
+
+
   } finally {
     // await client.close();
   }
