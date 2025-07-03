@@ -90,6 +90,10 @@ async function run() {
       res.send(result);
     });
 
+
+
+
+
     // Add a new tour package (Only for authenticated guide)
     app.post("/packages",verifyJWT, checkEmailPermission, async (req, res) => {
       const packageData = req.body;
@@ -120,6 +124,22 @@ async function run() {
       }
     );
 
+    //
+
+    app.get('/packages/search',async(req,res)=>{
+      const queryText = req.query.query
+// console.log(queryText);
+
+  //       if (!queryText) {
+  //   return res.status(400).send({ message: "Query required" });
+  // }
+const searchRegex = new RegExp(queryText,"i")
+const result = await packagesCollection.find({tour_name:{$regex: searchRegex}}).toArray()
+// console.log(result);
+
+      res.send(result)
+    })
+
     // Delete a tour package added by the logged-in guide
     app.delete(
       "/packages/:id",
@@ -148,8 +168,16 @@ async function run() {
     //Book a new tour package
     app.post('/bookings',verifyJWT,checkEmailPermission,async(req,res)=>{
 const bookedTour  = req.body;
-      const result = await bookingsCollection.insertOne(bookedTour);
-      res.send(result);
+      const bookingResult = await bookingsCollection.insertOne(bookedTour);
+    const  packageId = bookedTour.package_id
+    // console.log(packageId);
+    if(packageId){
+const countUpdateResult = await packagesCollection.updateOne( 
+     { _id: new ObjectId(packageId) },
+    {$inc:{bookingCount: 1}}
+    )
+    }
+      res.send(bookingResult);
     })
 
 //Get all tour booking packages (Public route)
@@ -158,23 +186,37 @@ const email = req.query.email
 const query = {user_email: email}
 let packages = await packagesCollection.find().toArray()
   let myBookedTours = await bookingsCollection.find(query).toArray()
+console.log(packages[1].departure_location);
 
- const mergedTours = myBookedTours.map(booking => {
-  const matchedPackage = packages.find(pkg => pkg.tour_name === booking.tour_name);
+ const mergedTours = myBookedTours.map((booking,index )=> {
+  const matchedPackage = packages.find((pkg) =>   pkg.tour_name.trim().toLowerCase().split(' ').join('') === booking.tour_name.trim().toLowerCase().split(' ').join('') );
 
+// console.log(booking);
+
+  // console.log(matchedPackage.departure_location,);
+  // console.log("inside loop ",packages[1].departure_location);
+  // console.log(matchedPackage);
+  
+
+ 
   return {
-    ...booking,
-   guide_contact_no:matchedPackage.guide_contact_no,
-departure_date:matchedPackage.departure_date,
-departure_location:matchedPackage.departure_location,
-duration:matchedPackage.duration,
-special_note:matchedPackage.special_note
+    ...booking,  
+   tour_name:matchedPackage?.tour_name || 'N/A',
+   guide_name:matchedPackage?.guide_name || 'N/A',
+   guide_contact_no:matchedPackage?.guide_contact_no || 'N/A',
+departure_date:matchedPackage?.departure_date || 'N/A',
+departure_location:matchedPackage?.departure_location || 'N/A',
+duration:matchedPackage?.duration || 'N/A',
+destination:matchedPackage?.destination || 'N/A',
+
   };
 });
+// console.log(mergedTours);
+
 res.send(mergedTours);
   })
 
-//  // update a tour booking status added by the logged-in guide
+//update a tour booking status added by the logged-in guide
 app.patch("/booking/:id",verifyJWT,checkEmailPermission,async(req,res)=>{
  const id = req.params.id
 //  console.log(id);
@@ -200,3 +242,8 @@ app.get("/", (req, res) => {
 app.listen(port, () => {
   console.log(`Example app listening on port ${port}`);
 });
+
+
+
+
+// pkg.tour_name === booking.tour_name
