@@ -62,11 +62,11 @@ const client = new MongoClient(uri, {
 
 async function run() {
   try {
-    await client.connect();
-    await client.db("travelNest").command({ ping: 1 });
-    console.log(
-      "Pinged your deployment. You successfully connected to MongoDB!"
-    );
+    // await client.connect();
+    // await client.db("travelNest").command({ ping: 1 });
+    // console.log(
+    //   "Pinged your deployment. You successfully connected to MongoDB!"
+    // );
     const packagesCollection = client.db("travelNest").collection("packages");
     const bookingsCollection = client.db("travelNest").collection("bookings");
 
@@ -186,7 +186,7 @@ const email = req.query.email
 const query = {user_email: email}
 let packages = await packagesCollection.find().toArray()
   let myBookedTours = await bookingsCollection.find(query).toArray()
-console.log(packages[1].departure_location);
+// console.log(packages[1].departure_location);
 
  const mergedTours = myBookedTours.map((booking,index )=> {
   const matchedPackage = packages.find((pkg) =>   pkg.tour_name.trim().toLowerCase().split(' ').join('') === booking.tour_name.trim().toLowerCase().split(' ').join('') );
